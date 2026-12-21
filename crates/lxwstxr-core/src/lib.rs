@@ -13,6 +13,8 @@ pub const INSTAGRAM_URL: &str = "https://instagram.com/lxwstxrr";
 pub const BUSINESS_EMAIL: &str = "business@afterdarkmusic.net";
 pub const COPYRIGHT_EMAIL: &str = "copyright@afterdarkmusic.net";
 
+pub const CATEGORIES: &[&str] = &["All", "Ultra Slowed", "Brazilian Funk", "Tutorials"];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackEntry {
     pub id: u32,
@@ -214,6 +216,36 @@ pub fn speed_preset_json(base_bpm: u16, mode: &str) -> String {
     )
 }
 
+/// Returns the category filter list as a JSON array.
+pub fn categories_json() -> String {
+    let rows: Vec<String> = CATEGORIES
+        .iter()
+        .map(|c| format!("\"{}\"", esc(c)))
+        .collect();
+    format!("[{}]", rows.join(","))
+}
+
+/// Returns the available speed presets as a JSON array.
+pub fn speed_presets_json() -> String {
+    "[{\"id\":\"ultra_slowed\",\"label\":\"Ultra Slowed\",\"rate\":0.78},\
+      {\"id\":\"slowed\",\"label\":\"Slowed\",\"rate\":0.85},\
+      {\"id\":\"original\",\"label\":\"Original\",\"rate\":1.00},\
+      {\"id\":\"sped_up\",\"label\":\"Sped Up\",\"rate\":1.18},\
+      {\"id\":\"nightcore\",\"label\":\"Nightcore\",\"rate\":1.25}]"
+        .to_string()
+}
+
+/// Maps viewport width in CSS pixels to a responsive screen tier.
+pub fn viewport_tier(width: u32) -> &'static str {
+    match width {
+        0..=379 => "xs",
+        380..=767 => "mobile",
+        768..=1023 => "tablet",
+        1024..=1599 => "desktop",
+        _ => "ultrawide",
+    }
+}
+
 /// Returns artist, streaming, and licensing metadata as JSON.
 pub fn artist_meta_json() -> String {
     format!(
@@ -301,5 +333,18 @@ mod tests {
         assert!(YOUTUBE_URL.starts_with("https://youtube.com/@lxwstxr"));
         assert!(SPOTIFY_URL.contains("open.spotify.com/artist/"));
         assert!(BUSINESS_EMAIL.contains("afterdarkmusic.net"));
+    }
+
+    #[test]
+    fn categories_presets_and_viewport_tiers_work() {
+        let cats = categories_json();
+        assert!(cats.starts_with('[') && cats.contains("Ultra Slowed"));
+        let presets = speed_presets_json();
+        assert!(presets.contains("ultra_slowed") && presets.contains("nightcore"));
+        assert_eq!(viewport_tier(320), "xs");
+        assert_eq!(viewport_tier(390), "mobile");
+        assert_eq!(viewport_tier(768), "tablet");
+        assert_eq!(viewport_tier(1440), "desktop");
+        assert_eq!(viewport_tier(2560), "ultrawide");
     }
 }

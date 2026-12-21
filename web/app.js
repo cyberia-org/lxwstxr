@@ -1,25 +1,6 @@
-const FALLBACK_TRACKS = [
-  { id: 1, video_id: "TvgqdbxJoP0", title: "LXWSTXR - VLADA FUNK 2.0 (Ultra Slowed) [Official Music]", category: "Ultra Slowed", published: "2026-07-07", duration_secs: 142, bpm: 128, summary: "126k+ views — Ultra Slowed dark Brazilian funk built for midnight drives." },
-  { id: 2, video_id: "YerP2uUUYJg", title: "LXWSTXR - MONTAGEM CAVEIRA (Ultra Slowed) [Official Music]", category: "Ultra Slowed", published: "2026-07-08", duration_secs: 136, bpm: 122, summary: "26k+ views — Heavy distorted 808s and eerie ultra-slowed phonk atmosphere." },
-  { id: 3, video_id: "d8Rb7EK59Z0", title: "LXWSTXR - VLADA FUNK (Ultra Slowed) [Official Music]", category: "Ultra Slowed", published: "2026-07-09", duration_secs: 138, bpm: 126, summary: "15k+ views — Signature VLADA FUNK bassline slowed to late-night tempo." },
-  { id: 4, video_id: "GKEAVHi3SE8", title: "LXWSTXR - MONTAGEM MUEVE LA (Original / Slowed / Sped Up)", category: "Brazilian Funk", published: "2025-07-05", duration_secs: 285, bpm: 132, summary: "233k+ views — Viral Brazilian funk release with Original, Slowed & Sped Up cuts." },
-  { id: 5, video_id: "LoNe8UWp3SM", title: "LXWSTXR - PASSO BEM LENTO (Original / Slowed / Sped Up)", category: "Brazilian Funk", published: "2025-07-06", duration_secs: 274, bpm: 130, summary: "24k+ views — Full 3-speed phonk/funk pack for edits and gym sessions." },
-  { id: 6, video_id: "XyzHBiC354w", title: "LXWSTXR - GODFUNK (Original / Slowed / Sped Up)", category: "Brazilian Funk", published: "2025-07-04", duration_secs: 268, bpm: 136, summary: "23k+ views — Aggressive high-energy Brazilian funk and drift phonk anthem." },
-  { id: 7, video_id: "cVqsb92g70c", title: "LXWSTXR, Ashris & KAXCOTA - MONTAGEM QUENTE (Official Music)", category: "Brazilian Funk", published: "2026-06-12", duration_secs: 124, bpm: 134, summary: "Collaborative Afterdark Music Group banger with Ashris & KAXCOTA." },
-  { id: 8, video_id: "eS3FDxAOSdk", title: "How I Made 'VLADA FUNK' (Phonk Tutorial) | LXWSTXR", category: "Tutorials", published: "2025-07-11", duration_secs: 540, bpm: 130, summary: "12k+ views — Studio breakdown of the sound design and 808s behind VLADA FUNK." },
-];
-
-const SPEED_PRESETS = [
-  { id: "ultra_slowed", label: "Ultra Slowed", rate: 0.78 },
-  { id: "slowed", label: "Slowed", rate: 0.85 },
-  { id: "original", label: "Original", rate: 1.00 },
-  { id: "sped_up", label: "Sped Up", rate: 1.18 },
-  { id: "nightcore", label: "Nightcore", rate: 1.25 },
-];
-
-let wasm = null;
 const badge = document.getElementById("wasm-badge");
 
+let wasm;
 try {
   wasm = await import("./pkg/lxwstxr_wasm.js");
   await wasm.default();
@@ -28,49 +9,24 @@ try {
     badge.classList.add("active");
   }
 } catch (err) {
-  console.info("WASM unavailable locally, using JS fallback:", err.message);
-  wasm = null;
-  if (badge) badge.textContent = "JS Fallback Mode";
+  console.error("Rust + WASM bundle failed to load:", err);
+  if (badge) badge.textContent = "WASM Required";
+  throw err;
 }
 
-const getTracks = (category, query) => {
-  if (wasm) return JSON.parse(wasm.tracks_json(category, query));
-  const q = query.trim().toLowerCase();
-  return FALLBACK_TRACKS.filter((t) => {
-    const catOk = category === "All" || t.category === category;
-    if (!catOk) return false;
-    if (!q) return true;
-    return (
-      t.title.toLowerCase().includes(q) ||
-      t.category.toLowerCase().includes(q) ||
-      t.summary.toLowerCase().includes(q)
-    );
-  });
+const syncScreenTier = () => {
+  document.documentElement.dataset.screen = wasm.viewport_tier(window.innerWidth);
 };
+syncScreenTier();
+window.addEventListener("resize", syncScreenTier);
 
-const getSetlistSummary = (ids) => {
-  if (wasm) return JSON.parse(wasm.setlist_summary_json(ids.join(",")));
-  const uniq = [...new Set(ids)].filter((id) => FALLBACK_TRACKS.some((t) => t.id === id));
-  const items = uniq.map((id) => FALLBACK_TRACKS.find((t) => t.id === id));
-  const total_secs = items.reduce((sum, t) => sum + t.duration_secs, 0);
-  const avg_bpm = items.length ? Math.floor(items.reduce((s, t) => s + t.bpm, 0) / items.length) : 0;
-  return { count: uniq.length, total_secs, avg_bpm };
-};
-
-const getSpeedPreset = (baseBpm, mode) => {
-  if (wasm) return JSON.parse(wasm.speed_preset_json(baseBpm, mode));
-  const rate = SPEED_PRESETS.find((p) => p.id === mode)?.rate ?? 1.0;
-  const effective_bpm = Number((baseBpm * rate).toFixed(1));
-  const semitones = Number((12 * Math.log2(rate)).toFixed(1));
-  return { mode, rate, effective_bpm, semitones };
-};
-
+const CATEGORIES = JSON.parse(wasm.categories_json());
+const SPEED_PRESETS = JSON.parse(wasm.speed_presets_json());
 const STORAGE_KEY = "lxwstxr_setlist_v1";
-const CATEGORIES = ["All", "Ultra Slowed", "Brazilian Funk", "Tutorials"];
 
-let currentCategory = "All";
+let currentCategory = CATEGORIES[0] || "All";
 let currentQuery = "";
-let currentMode = "ultra_slowed";
+let currentMode = SPEED_PRESETS[0]?.id || "ultra_slowed";
 let setlist = [];
 
 try {
@@ -108,7 +64,7 @@ function saveSetlist() {
 }
 
 function updateSetlistBar() {
-  const { count, total_secs, avg_bpm } = getSetlistSummary(setlist);
+  const { count, total_secs, avg_bpm } = JSON.parse(wasm.setlist_summary_json(setlist.join(",")));
   if (countEl) countEl.textContent = String(count);
   if (timeEl) timeEl.textContent = formatTime(total_secs);
   if (bpmEl) bpmEl.textContent = String(avg_bpm);
@@ -135,7 +91,7 @@ function renderSpeedModes() {
 function updateBpmLab() {
   const raw = Number(baseBpmEl?.value || 128);
   const clamped = Math.max(60, Math.min(220, Number.isFinite(raw) ? Math.round(raw) : 128));
-  const res = getSpeedPreset(clamped, currentMode);
+  const res = JSON.parse(wasm.speed_preset_json(clamped, currentMode));
   if (outBpmEl) outBpmEl.textContent = String(res.effective_bpm);
   if (outRateEl) outRateEl.textContent = `${res.rate.toFixed(2)}x`;
   if (outSemiEl) outSemiEl.textContent = `${res.semitones > 0 ? "+" : ""}${res.semitones} st`;
@@ -162,7 +118,7 @@ function renderTabs() {
 
 function renderTracks() {
   if (!gridEl) return;
-  const tracks = getTracks(currentCategory, currentQuery);
+  const tracks = JSON.parse(wasm.tracks_json(currentCategory, currentQuery));
   if (tracks.length === 0) {
     const empty = document.createElement("p");
     empty.className = "section-sub";
@@ -223,11 +179,9 @@ function renderTracks() {
       pickBtn.className = `pick-btn${inList ? " picked" : ""}`;
       pickBtn.textContent = inList ? "In Setlist ✓" : "+ Setlist";
       pickBtn.onclick = () => {
-        if (setlist.includes(t.id)) {
-          setlist = setlist.filter((id) => id !== t.id);
-        } else {
-          setlist = [...setlist, t.id];
-        }
+        setlist = setlist.includes(t.id)
+          ? setlist.filter((id) => id !== t.id)
+          : [...setlist, t.id];
         saveSetlist();
         updateSetlistBar();
         renderTracks();

@@ -24,3 +24,18 @@ pub fn artist_meta_json() -> String {
 pub fn youtube_url() -> String {
     lxwstxr_core::YOUTUBE_URL.to_string()
 }
+
+#[wasm_bindgen]
+pub fn categories_json() -> String {
+    lxwstxr_core::categories_json()
+}
+
+#[wasm_bindgen]
+pub fn speed_presets_json() -> String {
+    lxwstxr_core::speed_presets_json()
+}
+
+#[wasm_bindgen]
+pub fn viewport_tier(width: u32) -> String {
+    lxwstxr_core::viewport_tier(width).to_string()
+}

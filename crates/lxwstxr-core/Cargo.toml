@@ -1,0 +1,8 @@
+[package]
+name = "lxwstxr-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-Rust discography, setlist, and BPM/pitch calculator for @lxwstxr landing page"
+
+[dependencies]
